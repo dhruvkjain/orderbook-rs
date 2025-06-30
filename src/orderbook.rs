@@ -1,5 +1,4 @@
 use std::{cmp::{min, Reverse}, f32::NAN};
-use crate::helperfns::print_trades;
 
 use super::*;
 
@@ -126,6 +125,61 @@ impl OrderBook {
         trades
     }
 
+    fn can_fully_match(&self, order: &OrderPointer) -> bool {
+        let order = order.borrow();
+        let order_qty = order.get_remaining_quantity() as usize;
+        let order_price = order.get_price();
+        let order_side = order.get_side();
+        let order_type = order.get_order_type();
+        let mut total_quantity:usize = 0;
+
+        if order_side == Side::Buy {
+            if self.asks.is_empty() {
+                return false;
+            }
+            if order_type == OrderType::Market {
+                for (_, orderpointers) in self.asks.iter() {
+                    for ask_order in orderpointers {
+                        total_quantity += ask_order.borrow().get_remaining_quantity() as usize;
+                    }
+                }
+            } else {
+                for (price, orderpointers) in self.asks.iter() {
+                    if *price <= order_price {
+                        for ask_order in orderpointers {
+                            total_quantity += ask_order.borrow().get_remaining_quantity() as usize;
+                        }
+                    } else {
+                        break;
+                    }
+                }
+            }
+        } else {
+            if self.bids.is_empty() {
+                return false;
+            }
+            if order_type == OrderType::Market {
+                for (_, orderpointers) in self.bids.iter() {
+                    for bid_order in orderpointers {
+                        total_quantity += bid_order.borrow().get_remaining_quantity() as usize;
+                    }
+                }
+            } else {
+                for (Reverse(price), orderpointers) in self.bids.iter() {
+                    if *price >= order_price {
+                        for bid_order in orderpointers {
+                            total_quantity += bid_order.borrow().get_remaining_quantity() as usize;
+                        }
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return total_quantity >= order_qty;
+    }
+
     pub fn new() -> Self {
         Self { orders: HashMap::new() , bids: BTreeMap::new(), asks: BTreeMap::new() }
     }
@@ -220,6 +274,10 @@ impl OrderBook {
         }
 
         if order.borrow().get_order_type() == OrderType::FillAndKill && !self.can_match(order.borrow().get_side(), order.borrow().get_price()) {
+            return None;
+        }
+
+        if order.borrow().get_order_type() == OrderType::FillOrKill && !self.can_fully_match(&order) {
             return None;
         }
         
@@ -326,5 +384,26 @@ impl OrderBook {
         }
 
         return OrderbookLevelInfos::new(bid_infos, ask_infos);
+    }
+
+    pub fn print_orderbook (&self) {
+        let orderlevelinfos = self.get_orderlevelinfos();
+        let bidslevel = orderlevelinfos.get_bids();
+        let askslevel = orderlevelinfos.get_asks();
+        
+        println!("Bids:");
+        let mut lvl = 0;
+        for bidlvl in bidslevel {
+            println!("Level: {} -> Price: {}, Quantity: {}", lvl, bidlvl.price, bidlvl.quantity);
+            lvl+=1;
+        };
+
+        println!();
+        println!("Asks:");
+        lvl = 0;
+        for asklvl in askslevel {
+            println!("Level: {} -> Price: {}, Quantity: {}", lvl, asklvl.price, asklvl.quantity);
+            lvl+=1;
+        };
     }
 }

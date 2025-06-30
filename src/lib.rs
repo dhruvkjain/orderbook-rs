@@ -5,6 +5,7 @@ pub use order::Order;
 pub use modifyorder::OrderModify;
 pub use trade::{Trade, TradeInfo};
 pub use orderbook::OrderBook;
+pub use helperfns::*;
 
 pub use ordertypes::OrderType;
 pub use side::Side;
