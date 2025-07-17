@@ -5,3 +5,10 @@ edition = "2024"
 
 [dependencies]
 ordered-float = "5.0.0"
+
+[workspace]
+resolver = "3"
+members = [
+    "src/*", 
+    "examples/fi2010",
+]
